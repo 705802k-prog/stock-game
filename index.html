@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>꺾은선그래프 주식 게임</title>
+<meta name="claude:search" content="초등학생이 꺾은선그래프를 읽고 해석하도록 돕는 가상 주식 게임입니다. 1월부터 12월까지 매달 뉴스를 보고 가상의 회사 주식을 사고팔며, 모눈종이 위에 그려지는 주가 그래프와 내 자산 그래프를 분석합니다. 물결선 보기, 오르내림 색, 자동 그래프 읽기 퀴즈(맞히면 게임 속 상금 지급), 그림으로 저장하는 결과 카드와 반 코드로 모두 같은 주가를 보는 기능, 선생님이 코드를 보여 주어 반 전체가 함께 다음 달로 넘어가는 교사용 화면이 있습니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE 교실의 즐거운 수학 시간, 친근하지만 그래프는 정확하게
+   IDEA 모눈종이 공책 위에 직접 그리는 꺾은선그래프 + 알림장 뉴스 쪽지
+   PICTURE 크게 펼친 모눈종이 그래프, 점과 값이 한 달씩 늘어남
+   COLOUR 흰 종이, 하늘색 모눈, 한국식 상승 빨강 / 하락 파랑, 노란 뉴스 쪽지
+   TYPE Jua 제목 + Noto Sans KR 본문 */
+:root{color-scheme:light dark;--bg:light-dark(#f4f7fb,#11161f);--paper:light-dark(#ffffff,#18202c);--ink:light-dark(#1b2433,#e8edf5);--mute:light-dark(#66738a,#93a0b5);--grid:light-dark(#d6e8f5,#24334a);--grid2:light-dark(#eef6fc,#1c2838);--up:light-dark(#e0323c,#ff6b72);--dn:light-dark(#2a63d6,#6f9bff);--note:light-dark(#fff3b8,#3a3417);--line:light-dark(#dfe5ee,#2a3444);--acc:light-dark(#1b2433,#e8edf5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);padding:0 14px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--dn);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(3vw,14px)}
+.card{background:var(--paper);border:1.5px solid var(--line);border-radius:18px;padding:18px}
+.up{color:var(--up)}.dn{color:var(--dn)}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:20px 0 12px}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+header h1{font-size:clamp(30px,4.4vw,44px)}
+header p{margin:4px 0 0;color:var(--mute)}
+.code{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.code input{width:7.5em;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);padding:0 12px;font-size:16px;letter-spacing:.1em;text-align:center}
+.code label{font-size:14px;color:var(--mute)}
+</style>
+<header class="wrap">
+  <div class="top">
+    <div>
+      <h1>꺾은선그래프 주식 게임</h1>
+      <p>매달 뉴스를 읽고 주식을 사고팔아요. 1년 동안 그려지는 그래프를 읽어 봐요.</p>
+    </div>
+    <div class="code">
+      <label for="code">반 코드</label>
+      <input id="code" maxlength="6" inputmode="numeric" aria-label="반 코드">
+      <button id="restart">이 코드로 새로 시작</button>
+    </div>
+  </div>
+</header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);grid-template-areas:"g s" "q s";gap:16px;align-items:start}
+.gcard{grid-area:g}.side{grid-area:s}.qcard{grid-area:q;scroll-margin-top:12px}
+@media(max-width:880px){.main{grid-template-columns:minmax(0,1fr);grid-template-areas:"g" "s" "q"}}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tabs button{font-size:15px;padding:0 12px;display:flex;align-items:center;gap:6px}
+.tabs button[aria-pressed=true]{background:var(--acc);color:var(--paper);border-color:var(--acc)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.fig{position:relative;min-height:380px;background:var(--paper);border-radius:12px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+@media(max-width:600px){.fig{min-height:300px}}
+.opts{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:15px}
+.opts label{display:flex;gap:6px;align-items:center;min-height:36px;cursor:pointer}
+.opts input{width:20px;height:20px;accent-color:var(--ink)}
+.ghead{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.ghead h2{font-size:26px}
+.ghead span{color:var(--mute);font-size:14px}
+</style>
+<main class="wrap main">
+  <section class="card gcard" aria-label="그래프">
+    <div class="ghead"><h2 id="gtitle">주가 그래프</h2><span id="gsub"></span></div>
+    <div class="tabs" id="tabs"></div>
+    <div class="fig"><svg id="chart" role="img" aria-label="꺾은선그래프"></svg></div>
+    <div class="opts">
+      <label><input type="checkbox" id="oVal" checked> 점 위에 값 쓰기</label>
+      <label><input type="checkbox" id="oCol" checked> 오르면 빨강, 내리면 파랑</label>
+      <label><input type="checkbox" id="oWave" checked> 물결선으로 확대해서 보기</label>
+    </div>
+  </section>
+
+  <style>
+  .side{display:grid;gap:16px}
+  .month{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .month h2{font-size:38px}
+  .money{text-align:right;font-size:14px;color:var(--mute)}
+  .money b{display:block;font-size:24px;color:var(--ink)}
+  .news{background:var(--note);border-radius:14px;padding:14px 16px;margin:12px 0;transform:rotate(-.6deg);box-shadow:0 2px 0 rgba(0,0,0,.08)}
+  .news small{font-weight:700;font-size:13px;color:var(--mute)}
+  .news p{margin:4px 0 0;font-size:18px;font-weight:700;line-height:1.4}
+  .news p+p{margin-top:8px;padding-top:8px;border-top:1.5px dashed rgba(120,100,0,.3)}
+  .goq{width:100%;margin-top:8px;font-weight:700;background:var(--note);border-color:transparent}
+  .auto{margin:0;padding:12px;border-radius:12px;background:var(--grid2);font-weight:700;font-size:15px;text-align:center}
+  .unlock{margin-top:10px;padding:12px;border-radius:14px;border:1.5px dashed var(--ink)}
+  .unlock label{display:block;font-weight:700;font-size:15px;margin-bottom:6px}
+  .unlock div{display:flex;gap:8px}
+  .unlock input{flex:1;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);font-size:24px;letter-spacing:.3em;text-align:center}
+  .unlock button{background:var(--acc);color:var(--paper);border:0;font-weight:700;padding:0 20px}
+  #umsg{margin:6px 0 0;min-height:1.4em;font-size:14px;font-weight:700;color:var(--dn)}
+  .next{width:100%;min-height:52px;font-family:Jua,sans-serif;font-size:21px;background:var(--acc);color:var(--paper);border:0}
+  .rows{display:grid;gap:8px;margin-top:4px}
+  .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:10px 12px;border:1.5px solid var(--line);border-radius:14px}
+  .row.on{border-color:var(--ink)}
+  .row .nm{display:flex;align-items:center;gap:8px;font-weight:700;background:none;border:0;padding:0;min-height:32px;text-align:left}
+  .row .pr{text-align:right;font-size:15px}
+  .row .pr b{font-size:17px}
+  .row .tr{grid-column:1/-1;display:flex;align-items:center;gap:8px;justify-content:space-between;font-size:14px;color:var(--mute)}
+  .row .tr div{display:flex;gap:6px}
+  .row .tr button{min-width:64px;font-size:14px;font-weight:700}
+  .buy{color:var(--up)}.sell{color:var(--dn)}
+  button:disabled{opacity:.35;cursor:default}
+  .log{font-size:14px;color:var(--mute);margin:8px 0 0;padding:0;list-style:none;max-height:180px;overflow:auto}
+  .log li{padding:4px 0;border-top:1px dashed var(--line)}
+  .log b{color:var(--ink)}
+  .sample{font-size:12.5px;color:var(--mute);margin-top:8px}
+  </style>
+  <section class="side">
+    <div class="card">
+      <div class="month">
+        <h2 id="mon">1월</h2>
+        <div class="money">현금 <b class="num" id="cash">0원</b></div>
+      </div>
+      <div class="news" id="news"></div>
+      <button class="next" id="next">다음 달로</button>
+      <div class="unlock" id="unlock" hidden>
+        <label for="ucode">선생님이 TV에 보여 주는 코드를 입력하세요</label>
+        <div><input id="ucode" inputmode="numeric" maxlength="4" autocomplete="off"><button id="ugo">확인</button></div>
+        <p id="umsg"></p>
+      </div>
+      <p class="auto" id="autoinfo" hidden></p>
+      <button class="goq" id="goq" hidden></button>
+      <div class="sample">모든 회사와 뉴스는 수업용으로 지어낸 가상의 이야기예요.</div>
+    </div>
+    <div class="card">
+      <h3 style="font-size:22px">사고팔기 <span id="total" class="num" style="font-family:'Noto Sans KR';font-size:15px;color:var(--mute)"></span></h3>
+      <div class="rows" id="rows"></div>
+    </div>
+    <div class="card">
+      <h3 style="font-size:20px">지난 뉴스</h3>
+      <ul class="log" id="log"></ul>
+    </div>
+  </section>
+  <section class="card qcard" id="qcard" aria-label="그래프 읽기 문제">
+    <h2 style="font-size:26px;margin-bottom:8px">그래프 읽기 문제</h2>
+    <p class="pnote" id="pnote" hidden></p>
+    <p class="reward" id="reward"></p>
+    <div id="quiz"></div>
+    <div class="qbar"><span class="score" id="score">맞힌 문제 0 / 0</span><button id="newq">다음 문제</button></div>
+  </section>
+</main>
+
+<style>
+.below{margin:16px auto}
+.qfig{min-height:250px;margin:0 0 12px;border:1.5px solid var(--line)}
+.qhint{font-size:13.5px;color:var(--mute);margin:-6px 0 10px}
+.below h2{font-size:26px;margin-bottom:8px}
+.q{font-size:18px;font-weight:700;margin:8px 0 12px}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.choices button{font-size:16px;text-align:center}
+.choices button.ok{border-color:var(--up);background:color-mix(in srgb,var(--up) 12%,var(--paper))}
+.choices button.no{opacity:.5}
+.choices.one{grid-template-columns:minmax(0,1fr)}
+.choices button.pick{border:2.5px solid var(--ink);font-weight:700}
+.pnote{margin:0 0 8px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--ink);font-weight:700;font-size:15px}
+.fb{min-height:1.6em;margin:10px 0 0;font-weight:700}
+.qbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.score{color:var(--mute);font-size:15px}
+.reward{margin:0;padding:8px 12px;border-radius:10px;background:var(--note);font-weight:700;font-size:15px}
+.tips ol{margin:6px 0 0;padding-left:1.3em}
+.tips li{margin:6px 0}
+.result{background:var(--note);border-radius:14px;padding:14px 16px;margin:12px 0}
+.result b{font-size:22px}
+</style>
+<section class="wrap below">
+  <div class="card tips">
+    <h2>함께 생각해 봐요</h2>
+    <div id="end"></div>
+    <ol>
+      <li>그래프에서 선이 가장 가파르게 올라간 곳은 어디인가요? 그때 어떤 뉴스가 있었나요?</li>
+      <li>‘물결선으로 확대해서 보기’를 껐다 켜 보세요. 같은 값인데 그래프의 느낌이 어떻게 달라지나요?</li>
+      <li>아이스크림과 호빵 그래프를 ‘모두 보기’로 겹쳐 보세요. 어떤 규칙이 보이나요?</li>
+      <li>내 자산 그래프를 보고, 다시 한다면 언제 사고 언제 팔지 말해 보세요.</li>
+      <li>그래프 읽기 문제는 3월부터 한 달에 두 문제씩 나와요. 맞히면 한 문제에 10,000원!</li>
+      <li>다음 달로 넘어가려면 선생님이 보여 주는 코드를 입력해야 해요.</li>
+      <li>선생님 팁: 반 전체가 같은 반 코드를 넣으면 모두 같은 주가로 게임해요. 끝나고 수익률을 비교해 보세요.</li>
+    </ol>
+  </div>
+</section>
+
+<style>
+.rep{margin:0 auto 40px}
+.rep h2{font-size:26px;margin-bottom:6px}
+.rep p{margin:0 0 12px;color:var(--mute)}
+.rform{display:flex;flex-wrap:wrap;gap:8px}
+.rform input{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);padding:8px 12px;font-size:16px}
+.rform input{flex:1 1 12em;max-width:18em}
+.rform .go{background:var(--acc);color:var(--paper);border:0;font-weight:700}
+#repimg[hidden]{display:none!important}
+#repimg{display:block;width:100%;max-width:640px;margin:8px 0 0;border:1.5px solid var(--line);border-radius:12px}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0 12px}
+.vgrid label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.vgrid input{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);padding:0 12px;font-size:16px}
+#repmsg{min-height:1.5em;margin:8px 0 0;font-weight:700;color:var(--ink)}
+.rep details{margin-top:16px;border-top:1px dashed var(--line);padding-top:12px}
+.rep summary{cursor:pointer;font-weight:700;min-height:32px}
+</style>
+<section class="wrap rep"><div class="card">
+  <h2>결과 보고</h2>
+  <p>이름을 쓰고 결과 카드를 그림으로 만들어요. 그림을 저장해서 학급 게시판에 올리거나 선생님께 보여 주세요. 퀴즈마다 고른 답과 정답이 함께 들어가요.</p>
+  <div class="rform"><input id="nm" placeholder="이름 (예: 3번 김민지)" aria-label="이름" maxlength="20"><button class="go" id="mkrep">결과 카드 만들기</button><button id="saveimg" hidden>그림 저장하기</button></div>
+  <p id="repmsg"></p>
+  <img id="repimg" hidden alt="">
+</div></section>
+
+<div class="namebox" id="namebox" hidden><div class="card">
+  <h2 style="font-size:28px">게임 시작하기</h2>
+  <p style="color:var(--mute);margin:6px 0 4px">선생님이 알려 준 반 코드와 내 이름을 써요. 선생님 화면에 이 이름으로 보여요.</p>
+  <label for="nc0" style="font-weight:700">반 코드</label>
+  <input id="nc0" maxlength="6" inputmode="numeric" placeholder="예: 2026">
+  <label for="nm0" style="font-weight:700">이름</label>
+  <input id="nm0" maxlength="20" placeholder="예: 3번 김민지">
+  <p id="nbmsg" style="margin:0;color:var(--dn);font-weight:700;min-height:1.4em"></p>
+  <button id="nmgo">시작하기</button>
+</div></div>
+<style>
+.namebox{position:fixed;inset:0;z-index:20;background:rgba(10,15,25,.55);display:grid;place-items:center;padding:16px}
+.namebox .card{width:min(420px,100%);display:grid;gap:10px}
+.namebox input{min-height:52px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);padding:0 14px;font-size:20px}
+.namebox button{min-height:52px;background:var(--acc);color:var(--paper);border:0;font-weight:700;font-size:18px}
+</style>
+<p class="wrap foot"><a href="#teacher">선생님 화면</a></p>
+
+<style>
+body.teacher header,body.teacher main,body.teacher .below,body.teacher .rep,body.teacher .foot{display:none}
+.foot{margin:0 auto 32px;text-align:right;font-size:14px}.foot a{color:var(--mute)}
+.tview{padding:20px 0 48px}
+.tlogin{max-width:420px;margin:40px auto;display:grid;gap:10px}
+.tlogin input,.tbar input{min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);padding:0 12px;font-size:18px}
+.tbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.tbar .grp{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tmon{font-family:Jua,sans-serif;font-size:clamp(48px,7vw,72px);line-height:1;min-width:2.6em;text-align:center}
+.tnav{min-height:56px;font-size:18px;font-weight:700}
+#tnext{background:var(--acc);color:var(--paper);border:0;padding:0 22px}
+.tgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:880px){.tgrid{grid-template-columns:minmax(0,1fr)}}
+.tfig{min-height:460px}
+.tkey{background:var(--ink);color:var(--paper);border-radius:18px;padding:18px;text-align:center}
+.tkey small{display:block;font-size:17px;opacity:.85}
+.tkey b{display:block;font-size:clamp(60px,9vw,104px);line-height:1.1;letter-spacing:.14em;font-variant-numeric:tabular-nums}
+.tside{display:grid;gap:16px}
+.tside .news p{font-size:22px}
+.tstud{margin-top:16px}.tstud h2{font-size:26px}
+.stab{width:100%;border-collapse:collapse;font-size:16px}
+.stab th{text-align:left;font-size:14px;color:var(--mute);font-weight:700;padding:8px;border-bottom:1.5px solid var(--line);white-space:nowrap}
+.stab td{padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.stab td.num,.stab th:nth-child(n+4):nth-child(-n+7){text-align:right}.stab tr.late td{background:color-mix(in srgb,var(--note) 60%,transparent)}
+.stab .nmb{min-height:36px;padding:0 10px;font-weight:700}
+.stab tr.det td{white-space:normal;background:var(--grid2);font-size:15px;line-height:1.5}
+.stab tr.det div{padding:4px 0;border-bottom:1px dashed var(--line)}
+.tkey b.on{font-size:clamp(36px,5vw,52px);letter-spacing:0}
+.tver{margin-top:16px}.tver summary{cursor:pointer;font-weight:700;min-height:32px;font-size:18px}
+.tver .vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0 12px}
+.tver label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.tver input{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);padding:0 12px;font-size:16px}
+</style>
+<section class="wrap tview" id="tview" hidden>
+  <div class="card tlogin" id="tlogin">
+    <h2 style="font-size:28px">선생님 화면</h2>
+    <label for="tpw">선생님 비밀번호</label>
+    <input id="tpw" type="password" autocomplete="off">
+    <button id="tin" style="background:var(--acc);color:var(--paper);border:0;font-weight:700">들어가기</button>
+    <p id="tpmsg" style="margin:0;color:var(--dn);font-weight:700"></p>
+    <a href="#" style="font-size:14px;color:var(--mute)">학생 화면으로 돌아가기</a>
+  </div>
+  <div id="tpanel" hidden>
+    <div class="tbar">
+      <div class="grp"><h1 style="font-size:30px">선생님 화면</h1><label for="tcode" style="color:var(--mute)">반 코드</label><input id="tcode" maxlength="6" style="width:7em;text-align:center;letter-spacing:.1em"><button id="tapply">이 코드로 새로 시작</button></div>
+      <div class="grp"><button class="tnav" id="tprev">◀ 이전 달</button><span class="tmon" id="tmon">1월</span><button class="tnav" id="tnext">2월로 넘기기 ▶</button></div>
+    </div>
+    <div class="tgrid">
+      <section class="card">
+        <div class="tabs" id="ttabs"></div>
+        <div class="fig tfig"><svg id="tchart" role="img" aria-label="선생님용 주가 그래프"></svg></div>
+      </section>
+      <div class="tside">
+        <div class="tkey" id="tkey"></div>
+        <div class="news" id="tnews" style="margin:0"></div>
+        <div class="card"><h3 style="font-size:20px">지난 뉴스</h3><ul class="log" id="tlog"></ul></div>
+      </div>
+    </div>
+  <section class="card tstud" id="tstud" hidden>
+    <div class="ghead"><h2 id="tsh">학생 현황</h2><span id="tst"></span></div>
+    <div class="scroll"><table class="stab"><thead><tr><th>순위</th><th>이름</th><th>진행</th><th>자산</th><th>수익률</th><th>퀴즈</th><th>상금</th><th>업데이트</th></tr></thead><tbody id="tsb"></tbody></table></div>
+    <p class="sample">이름을 누르면 그 학생이 푼 문제와 고른 답, 가진 주식을 볼 수 있어요. ⚠ 표시는 아직 선생님 화면의 달을 못 따라온 학생이에요.</p>
+  </section>
+  <details class="card tver"><summary>학생 결과 카드 확인하기</summary>
+    <p style="margin-top:8px">학생 그림에 있는 이름, 최종 자산, 맞힌 문제 수, 확인 코드를 넣으면 숫자를 고친 그림인지 알려 줘요.</p>
+    <div class="vgrid">
+      <label>이름<input id="vname"></label><label>최종 자산(원)<input id="vasset" inputmode="numeric"></label>
+      <label>맞힌 문제 수<input id="vok" inputmode="numeric"></label><label>확인 코드<input id="vcode" maxlength="5"></label>
+      <label>반 코드<input id="vclass" placeholder="지금 반 코드"></label>
+    </div>
+    <button id="chk">확인하기</button>
+    <div id="vout" style="margin-top:10px;font-weight:700"></div>
+  </details>
+    <p style="margin-top:16px"><a href="#" style="color:var(--mute)">학생 화면으로 돌아가기</a></p>
+  </div>
+</section>
+
+<script>
+/* ===== 수파베이스 연결 설정 =====
+   수파베이스 프로젝트 화면 위쪽 [Connect] 버튼에서 두 값을 복사해 따옴표 안에 붙여 넣으세요.
+   SUPABASE_URL : Project URL (https://....supabase.co)
+   SUPABASE_KEY : Publishable key (sb_publishable_... 로 시작) — 예전 프로젝트는 anon key
+   ※ secret key(sb_secret_...)나 service_role key는 절대 넣지 마세요.
+   비워 두면 "코드 입력 방식"으로 동작해요. */
+window.SUPABASE_URL = "https://bxljccnpkrlydcmeooft.supabase.co";
+window.SUPABASE_KEY = "sb_publishable_QrlEs34ZeoJlNy5OfVAYBQ_9-jY1HKP";
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+{
+const C=[{k:'ice',n:'시원아이스크림',s:'아이스크림',c:'#e84f8a',p:40000},{k:'um',n:'뽀송우산',s:'우산',c:'#1592a8',p:25000},{k:'hop',n:'따끈호빵',s:'호빵',c:'#e8862a',p:30000},{k:'bot',n:'반짝로봇',s:'로봇',c:'#7a5af0',p:60000}];
+const SEA={ice:[0,-2,3,4,5,6,5,-2,-6,-6,-5,-4],um:[0,0,1,3,2,5,6,-8,-3,-2,-2,-1],hop:[0,-2,-5,-4,-5,-6,-3,0,4,6,6,5],bot:[0,2,1,2,1,1,2,1,2,1,2,2]};
+const NEWS=[null,
+[{h:'설날 연휴! 가족들이 따끈한 간식을 많이 찾는대요.',e:{hop:8}},{h:'반짝로봇이 새 청소 로봇을 발표한대요.',e:{bot:12}},{h:'한겨울 추위가 계속된대요.',e:{hop:6,ice:-4}}],
+[{h:'봄이 왔어요! 날씨가 점점 따뜻해져요.',e:{ice:6,hop:-6}},{h:'황사가 심해서 바깥 나들이가 줄었대요.',e:{ice:-4,um:2}},{h:'새 학기! 학교마다 로봇 코딩 수업이 생겨요.',e:{bot:10}}],
+[{h:'4월에는 봄비가 자주 온다는 일기예보가 나왔어요.',e:{um:8}},{h:'로봇 부품 공장에 불이 났대요.',e:{bot:-15}},{h:'벚꽃 축제에 나들이 가는 사람이 많아요.',e:{ice:6}}],
+[{h:'어린이날 아이스크림 할인 행사가 열린대요.',e:{ice:10}},{h:'로봇 축구 대회가 열려 로봇 인기가 높아요.',e:{bot:10}},{h:'5월에는 비 소식이 잦대요.',e:{um:8,ice:-3}}],
+[{h:'이른 더위! 6월인데 30도가 넘을 거래요.',e:{ice:12,hop:-8}},{h:'올해 장마가 일찍 시작된대요.',e:{um:15,ice:-3}},{h:'로봇이 집안일을 돕는 영상이 화제예요.',e:{bot:8}}],
+[{h:'역대급 장마! 한 달 내내 비가 온대요.',e:{um:20,ice:-4}},{h:'폭염 경보가 내렸어요. 엄청 더워요!',e:{ice:15}},{h:'큰 태풍이 올라온대요.',e:{um:12,ice:-4}}],
+[{h:'장마가 끝났어요. 가게마다 우산이 남아요.',e:{um:-18,ice:3}},{h:'여름 방학! 바닷가로 휴가를 떠나요.',e:{ice:8}},{h:'늦더위가 계속된대요.',e:{ice:8,hop:-4}}],
+[{h:'선선한 가을바람이 불기 시작해요.',e:{ice:-12,hop:5}},{h:'반짝로봇이 해외 수출 계약을 맺었대요.',e:{bot:18}},{h:'가을장마로 비가 자주 온대요.',e:{um:10}}],
+[{h:'추석 연휴에 호빵 선물 세트가 인기래요.',e:{hop:10}},{h:'가을 가뭄! 비가 거의 안 올 거래요.',e:{um:-10}},{h:'반짝로봇 새 제품 출시가 미뤄졌대요.',e:{bot:-10}}],
+[{h:'첫눈 소식! 갑자기 추워진대요.',e:{hop:15,ice:-10}},{h:'반짝로봇이 자주 고장 난다는 소문이 퍼졌어요.',e:{bot:-14}},{h:'김장철이라 가족 모임이 많아요.',e:{hop:8}}],
+[{h:'크리스마스 선물로 로봇 장난감이 인기래요.',e:{bot:15}},{h:'한파 경보! 영하 15도까지 내려간대요.',e:{hop:12,ice:-4}},{h:'메리 크리스마스! 아이스크림 케이크가 불티나게 팔린대요.',e:{ice:12},fix:1}]];
+const SEAS={ice:[[2,7,1],[7,11,-1]],hop:[[8,11,1],[1,5,-1]],um:[[3,6,1],[7,10,-1]]};
+const WHY={ice:['날씨가 더워지면 아이스크림을 많이 찾기 때문에','날씨가 선선해지면 아이스크림을 덜 찾기 때문에'],hop:['날씨가 추워지면 호빵을 많이 찾기 때문에','날씨가 따뜻해지면 호빵을 덜 찾기 때문에'],um:['비가 많이 오는 철에는 우산을 많이 찾기 때문에','장마가 끝나고 비가 줄면 우산을 덜 찾기 때문에']};
+const PRIZE=10000,PMAX=2,START=100000,$=id=>document.getElementById(id);
+const won=v=>Math.round(v).toLocaleString('ko-KR')+'원';
+const mn=i=>(i+1)+'월';
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hash(s){let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+let P,NW,S,Q=null;
+const isRel=(n,k)=>{const e=n.e[k]||0;if(!e)return false;const mx=Math.max(...Object.values(n.e).map(Math.abs));return Math.abs(e)>=5||Math.abs(e)===mx};
+const RE=(t,k)=>NW[t].reduce((a,n)=>a+(isRel(n,k)?n.e[k]:0),0),ME=(t,k)=>NW[t].reduce((a,n)=>a+(isRel(n,k)?0:(n.e[k]||0)),0);
+function gen(code){const r=rng(hash(code));P={};NW=[null];C.forEach(c=>P[c.k]=[c.p]);
+  for(let t=1;t<12;t++){const opt=NEWS[t],rs=n=>C.filter(c=>isRel(n,c.k)).map(c=>c.k),pairs=[],fx=opt.some(n=>n.fix);
+    for(let a=0;a<opt.length;a++)for(let b=a+1;b<opt.length;b++){const A=rs(opt[a]),B=rs(opt[b]);if(A.some(k=>B.includes(k))||(opt[a].x&&opt[a].x===opt[b].x)||(fx&&!opt[a].fix&&!opt[b].fix))continue;pairs.push(opt[a].fix?[opt[a],opt[b]]:opt[b].fix?[opt[b],opt[a]]:[opt[a],opt[b]])}
+    NW[t]=pairs[Math.floor(r()*pairs.length)];
+    C.forEach(c=>{const prev=P[c.k][t-1],re=RE(t,c.k);let v;
+      if(re){const sg=Math.sign(re),mag=Math.max(10,Math.abs(re))+r()*4;v=prev*(1+sg*mag/100);v=sg>0?Math.ceil(v/500)*500:Math.floor(v/500)*500}
+      else{const pct=Math.max(-5,Math.min(5,SEA[c.k][t]+ME(t,c.k)+(r()*6-3)));v=Math.round(prev*(1+pct/100)/500)*500;while(v-prev>prev*.05)v-=500;while(prev-v>prev*.05)v+=500}
+      P[c.k].push(Math.max(2500,v))})}}
+function fresh(code){return{code,m:0,cash:START,hold:{ice:0,um:0,hop:0,bot:0},as:[START],sel:'ice',ok:0,n:0}}
+function save(){try{localStorage.setItem('stockgame1',JSON.stringify(S))}catch(e){}}
+function load(){try{const s=JSON.parse(localStorage.getItem('stockgame1'));if(s&&s.code&&s.hold)return s}catch(e){}return null}
+const total=()=>S.cash+C.reduce((a,c)=>a+S.hold[c.k]*P[c.k][S.m],0);
+
+function series(sel=S.sel,um=S.m){if(sel==='as')return[{n:'내 자산',c:'var(--ink)',d:S.as.slice(0,um+1)}];
+  if(sel==='all')return C.map(c=>({n:c.s,c:c.c,d:P[c.k].slice(0,um+1)}));
+  const c=C.find(x=>x.k===sel);return[{n:c.n,c:c.c,d:P[c.k].slice(0,um+1)}]}
+function nice(x){const p=10**Math.floor(Math.log10(x)),f=x/p;return(f<=1?1:f<=2?2:f<=5?5:10)*p}
+
+const svg=$('chart');
+function grid(all,wave){const mx=Math.max(...all),mi=Math.min(...all);let lo,hi,st;
+  if(wave){st=nice(Math.max(mx-mi,mx*.08)/5);lo=Math.max(0,Math.floor(mi/st)*st-st);hi=Math.ceil(mx/st)*st+st}else{st=nice(mx*1.1/5);lo=0;hi=Math.ceil(mx*1.1/st)*st}return{lo,hi,st}}
+function drawTo(svg,sel,quiz,um=S.m){const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const sm=W<520,ser=series(sel,um),all=ser.flatMap(s=>s.d),wave=quiz||$('oWave').checked,showV=!quiz&&$('oVal').checked&&ser.length===1,col=$('oCol').checked&&ser.length===1;
+  const L=sm?50:64,R=14,T=26,B=36,{lo,hi,st}=grid(all,wave);
+  const brk=lo>0?22:0,yb=H-B,yt=T,ph=yb-brk-yt;
+  const y=v=>yb-brk-(v-lo)/(hi-lo)*ph,x=i=>L+i*(W-L-R)/11;
+  let g='';
+  for(let i=0;i<=11;i++){const xx=x(i);g+=`<line x1="${xx}" x2="${xx}" y1="${yt}" y2="${yb}" stroke="var(--grid)"/>`;if(i<11)g+=`<line x1="${(xx+x(i+1))/2}" x2="${(xx+x(i+1))/2}" y1="${yt}" y2="${yb}" stroke="var(--grid2)"/>`;
+    g+=`<text x="${xx}" y="${H-12}" text-anchor="middle" font-size="${sm?11:13}" fill="${i<=um?'var(--ink)':'var(--mute)'}" opacity="${i<=um?1:.5}">${sm?i+1:mn(i)}</text>`}
+  for(let v=lo;v<=hi+1e-6;v+=st){const yy=y(v);g+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--grid)"/>`;const y2=y(v+st/2);if(v+st<=hi+1e-6)g+=`<line x1="${L}" x2="${W-R}" y1="${y2}" y2="${y2}" stroke="var(--grid2)"/>`;
+    g+=`<text x="${L-8}" y="${yy+4}" text-anchor="end" font-size="${sm?10:12}" fill="var(--mute)">${sm&&v>=10000?(v/10000)+'만':v.toLocaleString('ko-KR')}</text>`}
+  g+=`<line x1="${L}" x2="${L}" y1="${yt-6}" y2="${yb}" stroke="var(--ink)" stroke-width="1.5"/><line x1="${L}" x2="${W-R}" y1="${yb}" y2="${yb}" stroke="var(--ink)" stroke-width="1.5"/>`;
+  if(brk){const a=yb-brk+4,b=yb-4;g+=`<text x="${L-8}" y="${yb+4}" text-anchor="end" font-size="12" fill="var(--mute)">0</text><rect x="${L-7}" y="${a}" width="14" height="${b-a}" fill="var(--paper)"/><path d="M${L-8} ${a+3} q4 -5 8 0 t8 0 M${L-8} ${b-3} q4 -5 8 0 t8 0" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`}
+  g+=`<text x="${L-8}" y="${yt-12}" text-anchor="end" font-size="11" fill="var(--mute)">(원)</text>`;
+  const labs=[];
+  ser.forEach(s=>{const d=s.d;
+    for(let i=1;i<d.length;i++){const c=col?(d[i]>d[i-1]?'var(--up)':d[i]<d[i-1]?'var(--dn)':'var(--mute)'):s.c;g+=`<line x1="${x(i-1)}" y1="${y(d[i-1])}" x2="${x(i)}" y2="${y(d[i])}" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`}
+    d.forEach((v,i)=>{if(Q&&Q.sel===sel&&Q.hl.includes(i)&&ser.length===1)g+=`<circle cx="${x(i)}" cy="${y(v)}" r="11" fill="none" stroke="#f2b705" stroke-width="3"/>`;
+      g+=`<circle cx="${x(i)}" cy="${y(v)}" r="${sm?4:5}" fill="var(--paper)" stroke="${ser.length===1?'var(--ink)':s.c}" stroke-width="2.5"/>`;
+      if(showV){const up=i===0||v>=d[i-1];g+=`<text x="${x(i)}" y="${y(v)+(up?-11:20)}" text-anchor="middle" font-size="${sm?10:12}" font-weight="700" fill="var(--ink)" stroke="var(--paper)" stroke-width="4" paint-order="stroke">${sm?(v/10000).toFixed(1)+'만':v.toLocaleString('ko-KR')}</text>`}});
+    if(ser.length>1&&d.length){const i=d.length-1;labs.push({x:Math.min(x(i)+10,W-R-48),y:y(d[i])+4,n:s.n,c:s.c})}});
+  labs.sort((a,b)=>a.y-b.y);for(let k=1;k<labs.length;k++)if(labs[k].y-labs[k-1].y<15)labs[k].y=labs[k-1].y+15;
+  labs.forEach(l=>{g+=`<text x="${l.x}" y="${l.y}" font-size="12" font-weight="700" fill="${l.c}" stroke="var(--paper)" stroke-width="4" paint-order="stroke">${l.n}</text>`});
+  svg.innerHTML=g}
+function draw(){if(document.body.classList.contains('teacher')){if(TS&&TS.ok)drawTo($('tchart'),tsel,false,TS.m);return}drawTo(svg,S.sel,false);const qs=document.getElementById('qchart');if(Q&&qs)drawTo(qs,Q.sel,true)}
+addEventListener('resize',draw);
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+function render(){const m=S.m,end=m===11;
+  $('code').value=S.code;$('mon').textContent=mn(m);$('cash').textContent=won(S.cash);
+  $('total').textContent='· 내 자산 '+won(total());
+  $('news').innerHTML=end?'<small>1년이 끝났어요</small><p>12월 주가로 결산해요. 아래에서 결과를 확인하세요!</p>':`<small>${mn(m+1)} 뉴스 예보 (2개)</small>${NW[m+1].map(n=>`<p>${n.h}</p>`).join('')}`;
+  $('next').textContent=end?'처음부터 다시 하기':`${mn(m+1)}로 넘어가기 (선생님 코드 필요)`;
+  $('rows').innerHTML=C.map(c=>{const p=P[c.k][m],d=m?p-P[c.k][m-1]:0,cls=d>0?'up':d<0?'dn':'';
+    return`<div class="row ${S.sel===c.k?'on':''}"><button class="nm" data-sel="${c.k}"><span class="dot" style="background:${c.c}"></span>${c.n}</button>
+    <div class="pr num"><b>${won(p)}</b> <span class="${cls}">${m?(d>0?'▲':d<0?'▼':'–')+Math.abs(d).toLocaleString('ko-KR'):''}</span></div>
+    <div class="tr"><span>가진 주식 <b class="num" style="color:var(--ink)">${S.hold[c.k]}주</b></span><div>
+    <button class="sell" data-s="${c.k}" ${S.hold[c.k]&&!end?'':'disabled'}>1주 팔기</button><button class="buy" data-b="${c.k}" ${S.cash>=p&&!end?'':'disabled'}>1주 사기</button></div></div></div>`}).join('');
+  const tabs=[...C.map(c=>({k:c.k,n:c.s,c:c.c})),{k:'as',n:'내 자산',c:'var(--ink)'},{k:'all',n:'모두 보기'}];
+  $('tabs').innerHTML=tabs.map(t=>`<button data-sel="${t.k}" aria-pressed="${S.sel===t.k}">${t.c?`<span class="dot" style="background:${t.c}"></span>`:''}${t.n}</button>`).join('');
+  const cur=tabs.find(t=>t.k===S.sel);$('gtitle').textContent=S.sel==='as'?'내 자산 그래프':S.sel==='all'?'모든 회사 주가':cur.n+' 주가';
+  $('gsub').textContent=`1월 ~ ${mn(m)} · 가로: 달, 세로: 원`;
+  $('log').innerHTML=m?NW.slice(1,m+1).map((ns,i)=>`<li><b>${mn(i+1)}</b> ${ns.map(n=>n.h).join('<br>')}</li>`).reverse().join(''):'<li>아직 지난 뉴스가 없어요.</li>';
+  $('pnote').hidden=!S.note;$('pnote').textContent=S.note||'';S.as[m]=total();$('score').textContent=`맞힌 문제 ${S.ok} / ${S.n} · 받은 상금 ${won(S.prize||0)}`;
+  const left=PMAX-(S.rw||0);$('reward').textContent=m<2?`3월부터 문제가 나와요. 맞히면 한 문제에 ${won(PRIZE)}!`:left>0?`이번 달 남은 문제 ${left}개 · 맞히면 ${won(PRIZE)}!`:'이번 달 문제를 다 풀었어요. 다음 달에 또 만나요!';
+  $('newq').disabled=m<2||left<=0||!!(Q&&!Q.done);
+  $('goq').hidden=m<2||left<=0;$('goq').textContent=`그래프 읽기 문제 풀러 가기 (남은 문제 ${left}개) ↓`;
+  if(end){const f=total(),r=(f-START)/START*100,best=S.as.reduce((b,v,i)=>i&&v-S.as[i-1]>b.d?{d:v-S.as[i-1],i}:b,{d:-Infinity,i:0});
+    $('end').innerHTML=`<div class="result">최종 자산 <b class="num">${won(f)}</b><br>수익률 <b class="num ${r>=0?'up':'dn'}">${r>=0?'+':''}${r.toFixed(1)}%</b><br>${best.d>0?`내 자산이 가장 많이 늘어난 때: <b style="font-size:17px">${mn(best.i-1)} → ${mn(best.i)}</b>`:''}</div>`}else $('end').innerHTML='';
+  const on=ONLINE;$('next').hidden=on;if(on)$('unlock').hidden=true;$('autoinfo').hidden=!on;
+  $('autoinfo').textContent=end?'1년이 끝났어요! 아래에서 결과 카드를 만들어 보세요.':'선생님이 넘기면 자동으로 다음 달로 넘어가요.';
+  $('namebox').hidden=!(on&&!S.name);
+  draw();save();sendRep()}
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function makeQ(){if(S.sel==='all'){S.sel=C[Math.floor(Math.random()*4)].k}
+  const s=series()[0],d=s.d,n=d.length;
+  if(n>=3&&(S.rw||0)>=PMAX){Q=null;S.q=null;$('quiz').innerHTML='<p class="q" style="font-weight:400">이번 달 문제 2개를 모두 풀었어요. 다음 달로 넘어가면 새 문제가 나와요!</p>';render();return}
+  if(n<3){Q=null;$('quiz').innerHTML='<p class="q" style="font-weight:400">3월이 되면 그래프 읽기 문제가 나와요. 먼저 몇 달 게임을 진행해 보세요!</p>';render();return}
+  const name=S.sel==='as'?'내 자산':s.n,diffs=d.slice(1).map((v,i)=>v-d[i]),G=grid(d,true),h=G.st/2,on=v=>{const r=(v-G.lo)/h;return Math.abs(r-Math.round(r))<1e-9},
+    ok0=d.map((v,i)=>on(v)?i:-1).filter(i=>i>=0),ok3=diffs.map((_,i)=>on(d[i])&&on(d[i+1])?i:-1).filter(i=>i>=0),
+    types=[1,2,4].concat(ok0.length?[0]:[],ok3.length?[3]:[]),pick=a=>a[Math.floor(Math.random()*a.length)],m=S.m,NEWc=[],RSc=[],SEc=[];let q,ans,opts,hl,ex,qsel=S.sel,pend=false;
+  if(m<11){C.forEach(c=>{const re=RE(m+1,c.k);if(!re)return;if(NW[m+1].some(n=>isRel(n,c.k)&&Math.sign(n.e[c.k])!==Math.sign(re)))return;NEWc.push(c)})}
+  C.forEach(c=>{const p=P[c.k];for(let i=0;i<m;i++){const df=p[i+1]-p[i],e=RE(i+1,c.k);if(df&&e&&Math.sign(df)===Math.sign(e))RSc.push([c,i])}});
+  C.forEach(c=>{(SEAS[c.k]||[]).forEach(([a,b,dir])=>{const p=P[c.k];for(let i=a;i+2<=Math.min(b,m);i++)if(Math.sign(p[i+1]-p[i])===dir&&Math.sign(p[i+2]-p[i+1])===dir)SEc.push([c,i,dir])})});
+  if(NEWc.length)types.push(5,5,5);if(RSc.length)types.push(6,6);if(SEc.length)types.push(7,7);
+  const t=types[Math.floor(Math.random()*types.length)],fmt=v=>v.toLocaleString('ko-KR');
+  const uniq=(a,arr)=>{const set=[...new Set([a,...arr])];return shuffle(set.slice(0,4))};
+  if(t===0){const k=pick(ok0);q=`${name} 그래프에서 ${mn(k)}의 값은 얼마인가요?`;ans=won(d[k]);opts=uniq(ans,shuffle([d[k]+h,d[k]-h,d[k]+G.st,d[k]-G.st].filter(v=>v>0).map(won)));hl=[k];ex=`${mn(k)} 점에서 왼쪽 눈금을 읽으면 ${ans}이에요.`}
+  else if(t===1){const k=d.indexOf(Math.max(...d));q=`${name} 그래프에서 값이 가장 높았던 달은 언제인가요?`;ans=mn(k);opts=uniq(ans,shuffle(d.map((_,i)=>mn(i))));hl=[k];ex=`가장 위에 있는 점은 ${ans}이고, 값은 ${won(d[k])}이에요.`}
+  else if(t===2){const pos=diffs.some(v=>v>0),k=pos?diffs.indexOf(Math.max(...diffs)):diffs.indexOf(Math.min(...diffs));const lab=i=>`${mn(i)} → ${mn(i+1)}`;
+    q=`${name} 그래프에서 가장 많이 ${pos?'오른':'내린'} 때는 언제인가요?`;ans=lab(k);opts=uniq(ans,shuffle(diffs.map((_,i)=>lab(i))));hl=[k,k+1];ex=`선이 가장 가파르게 ${pos?'올라간':'내려간'} 곳이 ${ans}이에요. ${won(Math.abs(diffs[k]))} ${pos?'올랐어요':'내렸어요'}.`}
+  else if(t===3){const k=pick(ok3),v=diffs[k],w=v>0?'올랐나요':v<0?'내렸나요':'변했나요';q=`${name}의 값은 ${mn(k)}에서 ${mn(k+1)}까지 얼마나 ${w}?`;ans=won(Math.abs(v));
+    opts=uniq(ans,shuffle(diffs.map(x=>won(Math.abs(x)))).concat([won(Math.abs(v)+1000),won(Math.abs(v)+5000),won(Math.abs(v)*2+500)]));hl=[k,k+1];ex=`${won(d[k+1])} − ${won(d[k])}를 계산하면 차이는 ${ans}이에요.`}
+  else if(t===5){const c=pick(NEWc),p=P[c.k],up=RE(m+1,c.k)>0;qsel=c.k;
+    const r=p.slice(Math.max(0,m-2),m+1),td=r[1]!==r[0]&&Math.sign(r[1]-r[0])===Math.sign(r[2]-r[1])?Math.sign(r[2]-r[1]):0;
+    q=`${c.n} 주가는 ${mn(m-2)}부터 ${mn(m)}까지 ${r.map(fmt).join(' → ')}원${td?'으로 계속 '+(td>0?'올랐어요':'내렸어요'):'이에요'}. ${td&&td!==(up?1:-1)?'그런데 ':''}${mn(m+1)} 뉴스 예보는 “${NW[m+1][0].h}”, “${NW[m+1][1].h}”예요. ${mn(m+1)} ${c.s} 주가는 어떻게 될까요?`;
+    ans=up?'오를 것이다':'내릴 것이다';opts=['오를 것이다','내릴 것이다','그대로일 것이다'];hl=[m];pend=true;ex=''}
+  else if(t===6){const [c,i]=pick(RSc),p=P[c.k],df=p[i+1]-p[i],up=df>0;qsel=c.k;
+    q=`${c.n} 주가는 ${mn(i)}에서 ${mn(i+1)}로 ${fmt(p[i])}원 → ${fmt(p[i+1])}원, ${won(Math.abs(df))} ${up?'올랐어요':'내렸어요'}. 그때 어떤 뉴스가 있었나요?`;
+    const srt=NW[i+1].slice().sort((a,b)=>(b.e[c.k]||0)*df-(a.e[c.k]||0)*df),oth=srt[1];ans=srt[0].h;const pool=shuffle(NEWS.slice(1).flat().filter(nw=>nw.h!==ans&&(nw.e[c.k]||0)*df<=0)).map(nw=>nw.h);opts=shuffle([ans,...pool.slice(0,3)]);hl=[i,i+1];
+    ex=`“${ans}” 소식 때문에 ${c.s} 주가가 ${up?'올랐어요':'내렸어요'}. 지난 뉴스에서 ${mn(i+1)} 뉴스를 확인해 보세요.`+(oth&&isRel(oth,c.k)&&Math.sign(oth.e[c.k])===Math.sign(df)?` 같은 달의 “${oth.h}” 소식도 영향을 주었어요.`:oth?` 같은 달의 “${oth.h}”는 ${c.s} 주가에 큰 영향을 주지 않았어요.`:'')}
+  else if(t===7){const [c,i,dir]=pick(SEc),r=P[c.k].slice(i,i+3);qsel=c.k;
+    q=`${c.n} 주가는 ${mn(i)}부터 ${mn(i+2)}까지 ${r.map(fmt).join(' → ')}원으로 계속 ${dir>0?'올랐어요':'내렸어요'}. 내년 ${mn(i)}부터 ${mn(i+2)}까지는 어떻게 될지 예상해 보세요.`;
+    ans=dir>0?'올해처럼 오를 것 같다':'올해처럼 내릴 것 같다';opts=shuffle([ans,dir>0?'올해와 반대로 내릴 것 같다':'올해와 반대로 오를 것 같다','거의 변하지 않을 것 같다']);hl=[i,i+1,i+2];
+    ex=`${WHY[c.k][dir>0?0:1]} 내년 같은 때에도 올해처럼 ${dir>0?'오를':'내릴'} 가능성이 커요.`}
+  else{const c=diffs.filter(v=>v<0).length;q=`1월부터 ${mn(n-1)}까지, ${name}의 값이 전달보다 내린 것은 몇 번인가요?`;ans=c+'번';opts=uniq(ans,shuffle([0,1,2,3,4,5,6,7,8,9,10,11].filter(x=>x<n).map(x=>x+'번')));hl=diffs.map((v,i)=>v<0?i+1:-1).filter(i=>i>=0);ex=`선이 오른쪽 아래로 내려간 곳을 세면 ${ans}이에요.`}
+  Q={q,opts,ans,ex,hl:[],done:false,_hl:hl,sel:qsel,fb:'',pend};S.q=Q;showQ();render()}
+function resolve(){const p=S.pend;if(!p)return;S.pend=null;const c=C.find(x=>x.k===p.c),a=P[c.k][p.m],b=P[c.k][p.m+1],act=b>a?'오를 것이다':b<a?'내릴 것이다':'그대로일 것이다',right=p.pick===act;S.n++;
+  if(right){S.ok++;S.cash+=PRIZE;S.prize=(S.prize||0)+PRIZE}
+  S.qlog=S.qlog||{};S.qlog[p.m]=(S.qlog[p.m]||'')+(right?'O':'X');if(S.qrec&&S.qrec[p.idx]){S.qrec[p.idx].ok=right;S.qrec[p.idx].ans=act}
+  S.note=`${mn(p.m)}에 한 예측 결과: ${c.s} 주가는 ${won(a)} → ${won(b)}으로 ${b>a?'올랐어요':b<a?'내렸어요':'그대로였어요'}. `+(right?`예측 성공! 상금 ${won(PRIZE)}을 받았어요.`:`예측이 빗나갔어요. (고른 답: ${p.pick})`)}
+function showQ(){$('quiz').innerHTML=`<p class="q">${Q.q}</p><div class="fig qfig"><svg id="qchart" role="img" aria-label="문제 그래프"></svg></div><p class="qhint">점 위에 값이 없어요. 세로 눈금을 읽어서 풀어 보세요.</p><div class="choices${Q.opts.some(o=>o.length>14)?' one':''}">${Q.opts.map(o=>`<button data-a="${o}" class="${Q.done?(Q.pend?(o===Q.pick?'pick':'no'):(o===Q.ans?'ok':'no')):''}">${o}</button>`).join('')}</div><p class="fb" id="fb">${Q.fb}</p>`;draw()}
+function answer(btn){if(!Q||Q.done)return;Q.done=true;S.rw=(S.rw||0)+1;S.qrec=S.qrec||[];
+  if(Q.pend){Q.pick=btn.dataset.a;S.pend={m:S.m,c:Q.sel,pick:Q.pick,idx:S.qrec.length};S.qrec.push({m:S.m,q:Q.q,pick:Q.pick,ans:'',ok:null});
+    Q.fb='<span class="up">예측을 저장했어요!</span> 다음 달로 넘어가면 실제로 어떻게 됐는지 확인하고, 맞으면 상금을 받아요.';S.q=Q;showQ();render();return}
+  S.n++;const right=btn.dataset.a===Q.ans;
+  if(right){S.ok++;S.cash+=PRIZE;S.prize=(S.prize||0)+PRIZE}
+  S.qlog=S.qlog||{};S.qlog[S.m]=(S.qlog[S.m]||'')+(right?'O':'X');S.qrec=S.qrec||[];S.qrec.push({m:S.m,q:Q.q,pick:btn.dataset.a,ans:Q.ans,ok:right});
+  Q.hl=Q._hl;Q.fb=(right?`<span class="up">정답이에요! 상금 ${won(PRIZE)}을 받았어요.</span> `:'<span class="dn">아쉬워요.</span> ')+Q.ex+' (그래프에 노란 동그라미로 표시했어요)';S.q=Q;showQ();render()}
+
+function sig(lines){let h=hash(lines.join('|')+'|gr4ph-수업');let c='';const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';for(let i=0;i<5;i++){c+=A[h%32];h=Math.floor(h/32)}return c}
+const sigOf=(name,code,asset,ok)=>sig([name.trim(),String(code).trim(),String(Math.round(asset)),String(ok)]);
+let DL=null,BLOB=null;
+try{window.claude&&claude.use&&claude.use('downloads').then(d=>{DL=d;if(BLOB&&DL)$('saveimg').hidden=false},()=>{})}catch(e){}
+function wrap(x,t,w){const out=[];let line='';for(const ch of t.split(/(\s+)/)){const tryL=line+ch;if(x.measureText(tryL).width>w&&line.trim()){out.push(line.trim());line=ch.trimStart()}else line=tryL;
+  while(x.measureText(line).width>w){let k=line.length;while(k>1&&x.measureText(line.slice(0,k)).width>w)k--;out.push(line.slice(0,k));line=line.slice(k)}}if(line.trim())out.push(line.trim());return out}
+function paint(cv,name,dry){const x=cv.getContext('2d'),W=900,ink='#1b2433',mute='#66738a',up='#e0323c',dn='#2a63d6',J='Jua, "Noto Sans KR", sans-serif',N='"Noto Sans KR", sans-serif';
+  const f=total(),r=(f-START)/START*100,recs=S.qrec||[],code=sigOf(name,S.code,f,S.ok);let y=0;
+  const T=(t,px,fam,col,xx,yy,al,wt)=>{if(dry)return;x.font=`${wt||''} ${px}px ${fam}`;x.fillStyle=col;x.textAlign=al||'left';x.fillText(t,xx,yy)};
+  if(!dry){x.fillStyle='#fff';x.fillRect(0,0,W,cv.height);x.fillStyle='#fff3b8';x.fillRect(0,0,W,104)}
+  T('꺾은선그래프 주식 게임 결과',38,J,ink,40,66);T(`반 코드 ${S.code} · ${mn(S.m)}까지${S.m===11?' (완료)':''}`,18,N,mute,W-40,64,'right');
+  const d=new Date();T(name,46,J,ink,40,168);T(`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`,16,N,mute,W-40,166,'right');
+  y=196;const bw=(W-80-36)/4,st=[['최종 자산',won(f),ink],['수익률',(r>=0?'+':'')+r.toFixed(1)+'%',r>=0?up:dn],['퀴즈 정답',`${S.ok} / ${S.n}`,ink],['받은 상금',won(S.prize||0),ink]];
+  st.forEach(([l,v,c],i)=>{const bx=40+i*(bw+12);if(!dry){x.strokeStyle='#dfe5ee';x.lineWidth=2;x.beginPath();x.roundRect(bx,y,bw,92,14);x.stroke()}T(l,15,N,mute,bx+16,y+30);T(v,v.length>9?22:26,N,c,bx+16,y+70,'left','700')});
+  y+=134;T('내 자산 그래프',24,J,ink,40,y);y+=16;
+  const gx=96,gw=W-40-gx,gh=190,a=S.as.slice(0,S.m+1),mx=Math.max(...a),mi=Math.min(...a),stp=nice(Math.max(mx-mi,mx*.1)/4),lo=Math.max(0,Math.floor(mi/stp)*stp-stp),hi=Math.ceil(mx/stp)*stp+stp;
+  const px=i=>gx+i*gw/11,py=v=>y+gh-(v-lo)/(hi-lo)*gh;
+  if(!dry){x.lineWidth=1;x.strokeStyle='#d6e8f5';for(let v=lo;v<=hi+1e-6;v+=stp){x.beginPath();x.moveTo(gx,py(v));x.lineTo(gx+gw,py(v));x.stroke();T(v.toLocaleString('ko-KR'),12,N,mute,gx-8,py(v)+4,'right')}
+    for(let i=0;i<12;i++){x.strokeStyle='#d6e8f5';x.beginPath();x.moveTo(px(i),y);x.lineTo(px(i),y+gh);x.stroke();T(mn(i),12,N,i<=S.m?ink:'#b5bfcc',px(i),y+gh+20,'center')}
+    x.lineWidth=3;x.lineCap='round';for(let i=1;i<a.length;i++){x.strokeStyle=a[i]>a[i-1]?up:a[i]<a[i-1]?dn:mute;x.beginPath();x.moveTo(px(i-1),py(a[i-1]));x.lineTo(px(i),py(a[i]));x.stroke()}
+    a.forEach((v,i)=>{x.fillStyle='#fff';x.strokeStyle=ink;x.lineWidth=2.5;x.beginPath();x.arc(px(i),py(v),5,0,7);x.fill();x.stroke()})}
+  y+=gh+56;T('가진 주식: '+C.map(c=>c.s+' '+S.hold[c.k]+'주').join(', ')+'   현금: '+won(S.cash),17,N,ink,40,y);
+  y+=50;T('퀴즈 기록',24,J,ink,40,y);y+=14;
+  if(!recs.length){y+=34;T('아직 푼 문제가 없어요.',17,N,mute,40,y)}
+  const cnt={};recs.forEach(q=>{cnt[q.m]=(cnt[q.m]||0)+1;const no=`${mn(q.m)} ${cnt[q.m]}번`;x.font=`17px ${N}`;const ls=wrap(x,q.q,W-40-190);
+    const h=Math.max(ls.length*26,26)+36+8;
+    if(!dry){x.strokeStyle='#dfe5ee';x.lineWidth=1;x.setLineDash([5,5]);x.beginPath();x.moveTo(40,y+6);x.lineTo(W-40,y+6);x.stroke();x.setLineDash([]);
+      x.fillStyle=q.ok===null?'#99a3b3':q.ok?up:dn;x.beginPath();x.arc(58,y+34,15,0,7);x.fill();T(q.ok===null?'?':q.ok?'O':'X',17,N,'#fff',58,y+40,'center','700')}
+    T(no,16,N,mute,84,y+40,'left','700');ls.forEach((l,k)=>T(l,17,N,ink,190,y+40+k*26));
+    const ay=y+40+ls.length*26+4;
+    if(q.ok===null)T('고른 예측: '+q.pick+' (다음 달에 결과 확인)',16,N,mute,190,ay);else if(q.ok)T('정답: '+q.ans,16,N,mute,190,ay);else{if(!dry){x.font=`700 16px ${N}`;}T('고른 답: '+q.pick,16,N,dn,190,ay,'left','700');if(!dry){x.font=`700 16px ${N}`;const w0=x.measureText('고른 답: '+q.pick).width;T('→  정답: '+q.ans,16,N,ink,190+w0+18,ay,'left','700')}}
+    y+=h});
+  y+=40;if(!dry){x.fillStyle='#f4f7fb';x.fillRect(0,y,W,cv.height-y)}
+  T('확인 코드',16,N,mute,40,y+44);T(code,30,N,ink,140,y+46,'left','700');T('선생님이 이름·자산·맞힌 문제 수로 확인해요',14,N,mute,W-40,y+44,'right');
+  return y+76}
+async function report(){const name=$('nm').value.trim();if(!name){$('nm').focus();$('repmsg').textContent='이름을 먼저 써 주세요.';return}
+  S.name=name;save();$('repmsg').textContent='그림을 만드는 중이에요…';
+  try{await Promise.all([document.fonts.load('38px Jua'),document.fonts.load('17px "Noto Sans KR"'),document.fonts.load('700 17px "Noto Sans KR"')])}catch(e){}
+  const cv=document.createElement('canvas');cv.width=900;cv.height=2000;const H=paint(cv,name,true);cv.height=H;paint(cv,name,false);
+  const img=$('repimg');img.src=cv.toDataURL('image/png');img.hidden=false;img.alt=name+' 결과 카드';
+  cv.toBlob(b=>{BLOB=b;$('saveimg').hidden=false});
+  $('repmsg').textContent='완성! "그림 저장하기"를 누르거나, 그림을 길게 눌러(태블릿) 저장하세요.'}
+function saveImg(){if(!BLOB)return;const fn='주식게임 결과 '+(S.name||'').replace(/[^\p{L}\p{N} _-]/gu,'')+'.png';
+  if(!DL){try{const a=document.createElement('a');a.href=URL.createObjectURL(BLOB);a.download=fn;document.body.appendChild(a);a.click();a.remove();$('repmsg').textContent='저장했어요! 다운로드 폴더를 확인하세요.'}catch(e){$('repmsg').textContent='그림을 길게 눌러 저장하세요.'}return}
+  DL.save({filename:fn,data:BLOB}).then(()=>$('repmsg').textContent='저장했어요! 학급 게시판에 올려 주세요.',e=>{if(e&&e.code==='declined')return;$('repmsg').textContent='여기서는 저장이 안 돼요. 그림을 길게 눌러 저장하세요.';$('saveimg').hidden=true})}
+function verify(){const nm=$('vname').value,as=+($('vasset').value.replace(/[^0-9]/g,'')),ok=+($('vok').value.replace(/[^0-9]/g,'')||0),cd=$('vcode').value.trim().toUpperCase(),cl=$('vclass').value.trim()||(TS&&TS.code)||S.code;
+  const v=$('vout');if(!nm.trim()||!as||!cd){v.className='dn';v.textContent='이름, 자산, 확인 코드를 모두 써 주세요.';return}
+  const good=sigOf(nm,cl,as,ok)===cd;v.className=good?'up':'dn';v.textContent=good?`✔ 맞아요. ${nm.trim()} 학생의 결과 카드가 진짜예요.`:'✘ 맞지 않아요. 숫자를 다시 확인하거나, 결과가 바뀌었을 수 있어요.'}
+const TPW=4252537225;let TS=null,tsel='all';
+const ucode=(code,m)=>String(1000+hash(code+'|월'+m+'|열쇠')%9000);
+function tload(){try{return JSON.parse(localStorage.getItem('stockgame1-t'))}catch(e){return null}}
+function tsave(){try{localStorage.setItem('stockgame1-t',JSON.stringify({code:TS.code,m:TS.m,ep:TS.ep}))}catch(e){}}
+function route(){const t=location.hash==='#teacher';document.body.classList.toggle('teacher',t);$('tview').hidden=!t;
+  if(t){TS=TS||Object.assign({code:S.code,m:0},tload()||{});if(TPWD)TS.ok=true;$('tstud').hidden=!ONLINE;gen(TS.code);$('tlogin').hidden=!!TS.ok;$('tpanel').hidden=!TS.ok;if(TS.ok)trender();else $('tpw').focus()}
+  else{gen(S.code);render();scrollTo(0,0)}}
+function trender(){const m=TS.m;$('tcode').value=TS.code;$('tmon').textContent=mn(m);
+  $('tnews').innerHTML=m<11?`<small>${mn(m+1)} 뉴스 예보 (2개)</small>${NW[m+1].map(n=>`<p>${n.h}</p>`).join('')}`:'<small>1년이 끝났어요</small><p>학생들에게 결과 카드를 만들게 하세요.</p>';
+  $('tkey').innerHTML=ONLINE?`<small>지금 ${mn(m)}</small><b class="on">자동 넘김 켜짐</b><small>선생님이 넘기면 학생 화면도 자동으로 넘어가요${m>0?` · 연결 안 되는 학생용 코드 ${ucode(TS.code,m)}`:''}</small>`:m>0?`<small>학생들이 ${mn(m)}로 넘어가는 코드</small><b>${ucode(TS.code,m)}</b><small>코드를 입력하면 ${mn(m)}로 넘어가요</small>`:`<small>지금은 1월이에요</small><b>—</b><small>준비되면 "2월로 넘기기"를 누르세요</small>`;
+  $('tprev').disabled=m===0;$('tnext').disabled=m===11;$('tnext').textContent=m<11?`${mn(m+1)}로 넘기기 ▶`:'12월 (끝)';
+  $('ttabs').innerHTML=[...C.map(c=>({k:c.k,n:c.s,c:c.c})),{k:'all',n:'모두 보기'}].map(t=>`<button data-tsel="${t.k}" aria-pressed="${tsel===t.k}">${t.c?`<span class="dot" style="background:${t.c}"></span>`:''}${t.n}</button>`).join('');
+  $('tlog').innerHTML=m?NW.slice(1,m+1).map((ns,i)=>`<li><b>${mn(i+1)}</b> ${ns.map(n=>n.h).join('<br>')}</li>`).reverse().join(''):'<li>아직 지난 뉴스가 없어요.</li>';
+  $('vclass').placeholder=TS.code;drawTo($('tchart'),tsel,false,m);tsave()}
+let ONLINE=false,FAIL=0,SID='',TPWD='',lastRep='',repT=0,OPEN={},TL=[];
+try{SID=localStorage.getItem('stockgame1-sid')||''}catch(e){}if(!SID){SID=Math.random().toString(36).slice(2,12);try{localStorage.setItem('stockgame1-sid',SID)}catch(e){}}
+try{TPWD=sessionStorage.getItem('stockgame1-pw')||''}catch(e){}
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isT=()=>document.body.classList.contains('teacher');
+let sb=null,chan=null,chanCode='';
+try{if(window.SUPABASE_URL&&window.SUPABASE_KEY&&window.supabase)sb=window.supabase.createClient(window.SUPABASE_URL.trim(),window.SUPABASE_KEY.trim(),{auth:{persistSession:false,autoRefreshToken:false}})}catch(e){sb=null}
+async function rpc(fn,args){const {data,error}=await sb.rpc(fn,args);if(error){const e=new Error(error.message);e.status=/pw/.test(error.message)?401:500;throw e}return data}
+const BE={
+  async state(code){const {data,error}=await sb.from('sg_class').select('m,ep').eq('code',code).maybeSingle();if(error)throw error;return data||{m:0,ep:null}},
+  async auth(pw){const ok=await rpc('sg_auth',{p_pw:pw});if(!ok){const e=new Error('pw');e.status=401;throw e}return true},
+  setState:(code,m,pw,reset)=>rpc('sg_set_month',{p_code:code,p_m:m,p_pw:pw,p_reset:!!reset}),
+  report:b=>rpc('sg_report',{p_code:b.code,p_sid:b.sid,p_ep:b.ep,p_name:b.name,p_data:{m:b.m,asset:b.asset,cash:b.cash,ok:b.ok,n:b.n,prize:b.prize,hold:b.hold,qrec:b.qrec}}),
+  students:(code,pw)=>rpc('sg_students',{p_code:code,p_pw:pw})};
+function subscribe(code){if(!sb||chanCode===code)return;try{if(chan)sb.removeChannel(chan);chanCode=code;
+  chan=sb.channel('sg-'+code).on('postgres_changes',{event:'*',schema:'public',table:'sg_class',filter:'code=eq.'+code},p=>{if(p.new&&typeof p.new.m==='number'&&p.new.code===(isT()&&TS?TS.code:S.code))handleState(p.new)}).subscribe()}catch(e){}}
+function refresh(){if(isT()){if(TS&&TS.ok){$('tstud').hidden=!ONLINE;trender()}}else render()}
+async function poll(){if(!sb)return;const code=isT()&&TS?TS.code:S.code;let st;
+  try{st=await BE.state(code);if(typeof st.m!=='number')throw 0;FAIL=0;if(!ONLINE){ONLINE=true;refresh()}subscribe(code)}
+  catch(e){if(++FAIL>=2&&ONLINE){ONLINE=false;refresh()}return}
+  handleState(st)}
+function handleState(st){if(isT()){if(TS&&TS.ok&&TPWD)tpoll(st)}else applyState(st)}
+function applyState(st){if(st.ep){if(S.ep&&S.ep!==st.ep){start(S.code)}S.ep=st.ep}
+  if(st.ep&&st.m>S.m)goTo(st.m);else save();sendRep()}
+function sendRep(){if(!ONLINE||isT()||!S.name)return;
+  const body={code:S.code,sid:SID,ep:S.ep||'',name:S.name,m:S.m,asset:Math.round(total()),cash:S.cash,ok:S.ok,n:S.n,prize:S.prize||0,hold:S.hold,qrec:(S.qrec||[]).map(q=>({m:q.m,q:q.q,p:q.pick,a:q.ans,o:q.ok}))};
+  const s=JSON.stringify(body);if(s===lastRep)return;clearTimeout(repT);repT=setTimeout(()=>{BE.report(body).then(()=>{lastRep=s},()=>{})},1200)}
+function tpush(reset){if(!ONLINE||!TPWD)return;BE.setState(TS.code,TS.m,TPWD,reset).then(st=>{TS.ep=st.ep;if(reset){TS.m=0;TL=[];tstud([])}trender()},e=>{$('tst').textContent=e.status===401?'비밀번호가 맞지 않아요. 다시 로그인하세요.':'저장하지 못했어요. 다시 눌러 주세요.'})}
+async function tpoll(st){if(st.ep&&TS.ep!==st.ep){TS.ep=st.ep;TS.m=st.m;trender()}
+  try{const list=await BE.students(TS.code,TPWD)||[];tstud(list.filter(r=>!TS.ep||r.ep===TS.ep))}catch(e){}}
+function tstud(list){TL=list;$('tstud').hidden=false;list.sort((a,b)=>b.asset-a.asset);$('tsh').textContent=`학생 현황 (${list.length}명)`;const now=Date.now();
+  $('tst').textContent=list.length?`평균 자산 ${won(list.reduce((a,r)=>a+r.asset,0)/list.length)}`:'아직 들어온 학생이 없어요';
+  $('tsb').innerHTML=list.map((r,i)=>{const pr=(r.asset-START)/START*100,sec=Math.max(0,Math.round((now-r.t)/1000)),id=esc(r.sid),late=r.m<TS.m;
+    const row=`<tr class="${late?'late':''}"><td>${i+1}</td><td><button class="nmb" data-open="${id}">${esc(r.name)}</button></td><td>${mn(r.m)}${late?' ⚠':''}</td><td class="num">${won(r.asset)}</td><td class="num ${pr>=0?'up':'dn'}">${pr>=0?'+':''}${pr.toFixed(1)}%</td><td class="num">${r.ok|0} / ${r.n|0}</td><td class="num">${won(r.prize||0)}</td><td>${sec<60?sec+'초 전':Math.round(sec/60)+'분 전'}</td></tr>`;
+    const det=OPEN[r.sid]?`<tr class="det"><td colspan="8">${(r.qrec||[]).length?r.qrec.map(q=>`<div><b class="${q.o===null?'':q.o?'up':'dn'}">${q.o===null?'?':q.o?'O':'X'}</b> ${mn(q.m|0)} · ${esc(q.q)}<br>${q.o===null?'고른 예측: '+esc(q.p)+' (결과 대기)':q.o?'정답: '+esc(q.a):'고른 답: <b class="dn">'+esc(q.p)+'</b> → 정답: '+esc(q.a)}</div>`).join(''):'<div>아직 푼 문제가 없어요.</div>'}<div>가진 주식: ${C.map(c=>c.s+' '+(((r.hold||{})[c.k])|0)+'주').join(', ')} · 현금 ${won(r.cash||0)}</div></td></tr>`:'';
+    return row+det}).join('')}
+function goTo(k){S.note='';while(S.m<k){S.m++;S.rw=0;S.q=null;resolve();S.as[S.m]=total()}Q=null;$('unlock').hidden=true;$('ucode').value='';$('umsg').textContent='';render();makeQ();scrollTo({top:0,behavior:'smooth'})}
+function unlock(){const v=$('ucode').value.trim();for(let k=S.m+1;k<12;k++)if(ucode(S.code,k)===v){goTo(k);return}
+  $('umsg').textContent=v?'코드가 맞지 않아요. 선생님 화면의 숫자를 다시 확인하세요. 반 코드도 같은지 확인하세요.':'코드를 입력하세요.'}
+function start(code){code=(code||'').trim()||String(1000+Math.floor(Math.random()*9000));gen(code);const nm=S&&S.name;S=fresh(code);S.name=nm||'';$('repimg').hidden=true;$('saveimg').hidden=true;BLOB=null;Q=null;$('quiz').innerHTML='';render();makeQ()}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.sel){S.sel=t.dataset.sel;render();return}
+  if(t.dataset.b){const p=P[t.dataset.b][S.m];if(S.cash>=p){S.cash-=p;S.hold[t.dataset.b]++;render()}return}
+  if(t.dataset.s){const k=t.dataset.s;if(S.hold[k]>0){S.cash+=P[k][S.m];S.hold[k]--;render()}return}
+  if(t.dataset.a){answer(t);return}
+  if(t.id==='next'){if(S.m===11){start(S.code);return}$('unlock').hidden=!$('unlock').hidden;if(!$('unlock').hidden)$('ucode').focus();return}
+  if(t.id==='ugo'){unlock();return}
+  if(t.dataset.tsel){tsel=t.dataset.tsel;trender();return}
+  if(t.id==='tin'){const pw=$('tpw').value,ok=()=>{TS.ok=true;TPWD=pw;try{sessionStorage.setItem('stockgame1-pw',pw)}catch(e){}$('tpw').value='';$('tpmsg').textContent='';route();poll()},no=()=>{$('tpmsg').textContent='비밀번호가 맞지 않아요.'};
+    if(ONLINE)BE.auth(pw).then(ok,no);else if(hash(pw)===TPW)ok();else no();return}
+  if(t.dataset.open){OPEN[t.dataset.open]=!OPEN[t.dataset.open];tstud(TL);return}
+  if(t.id==='nmgo'){const c=$('nc0').value.trim(),v=$('nm0').value.trim();if(!c||!v){$('nbmsg').textContent=!c?'반 코드를 써 주세요.':'이름을 써 주세요.';(!c?$('nc0'):$('nm0')).focus();return}
+    if(c!==S.code)start(c);S.name=v;$('nm').value=v;render();poll();return}
+  if(t.id==='tapply'){const c=$('tcode').value.trim();if(!c)return;TS={code:c,m:0,ok:true};gen(c);trender();tpush(true);return}
+  if(t.id==='tprev'){if(TS.m>0){TS.m--;trender();tpush()}return}
+  if(t.id==='tnext'){if(TS.m<11){TS.m++;trender();tpush()}return}
+  if(t.id==='restart'){start($('code').value);return}
+  if(t.id==='newq'){if(!Q||Q.done)makeQ();return}
+  if(t.id==='mkrep'){report();return}
+  if(t.id==='saveimg'){saveImg();return}
+  if(t.id==='goq'){$('qcard').scrollIntoView({behavior:'smooth'});return}
+  if(t.id==='chk'){verify();return}});
+['oVal','oCol','oWave'].forEach(id=>$(id).addEventListener('change',draw));
+$('ucode').addEventListener('keydown',e=>{if(e.key==='Enter')unlock()});$('tpw').addEventListener('keydown',e=>{if(e.key==='Enter')$('tin').click()});
+addEventListener('hashchange',route);
+const saved=load();
+if(saved){gen(saved.code);S=saved;if(S.q){Q=S.q;showQ();render()}else makeQ();if(S.name)$('nm').value=S.name}else start('');
+route();
+['nm0','nc0'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')$('nmgo').click()}));
+setInterval(poll,5000);poll();
+}
+</script>
+</body>
+</html>
