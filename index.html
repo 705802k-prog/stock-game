@@ -438,7 +438,7 @@ function render(){const m=S.m,end=m===11;
   const left=PMAX-(S.rw||0);$('reward').textContent=m<2?`3월부터 문제가 나와요. 맞히면 한 문제에 ${won(PRIZE)}!`:left>0?`이번 달 남은 문제 ${left}개 · 맞히면 ${won(PRIZE)}!`:'이번 달 문제를 다 풀었어요. 다음 달에 또 만나요!';
   $('newq').disabled=m<2||left<=0||!!(Q&&!Q.done);
   $('opQuiz').disabled=m<2||(left<=0&&!(Q&&Q.done));$('opQuiz').innerHTML='그래프 문제<small>'+(m<2?'3월부터 나와요':left>0?`${left}개 남음 · 맞히면 1만 원`:'이번 달은 다 풀었어요')+'</small>';
-  $('opTrade').innerHTML='사고팔기<small>'+(end?'거래가 끝났어요':'1주씩 사고팔아요')+'</small>';$('opTrade').disabled=end;
+  $('opTrade').innerHTML='사고팔기<small>'+(end?'거래가 끝났어요':'주식을 사고팔아요')+'</small>';$('opTrade').disabled=end;
   if(end){const f=total(),r=(f-START)/START*100,best=S.as.reduce((b,v,i)=>i&&v-S.as[i-1]>b.d?{d:v-S.as[i-1],i}:b,{d:-Infinity,i:0});
     $('news').innerHTML=`<small>1년이 끝났어요! 수고했어요</small><p>최종 자산 <b class="num">${won(f)}</b><br>수익률 <b class="num ${r>=0?'up':'dn'}">${r>=0?'+':''}${r.toFixed(1)}%</b><br>${best.d>0?`내 자산이 가장 많이 늘어난 때: <b style="font-size:17px">${mn(best.i-1)} → ${mn(best.i)}</b>`:''}</p>`}
   const on=ONLINE;$('next').hidden=on;if(on)$('unlock').hidden=true;$('autoinfo').hidden=!on;
