@@ -125,7 +125,7 @@ header p{margin:4px 0 0;color:var(--mute)}
   .acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:10px}
   .acts button{min-height:64px;font-family:Jua,sans-serif;font-size:20px;border-width:2px;line-height:1.15;padding:6px 8px}
   .acts small{display:block;font-family:'Noto Sans KR',sans-serif;font-size:12.5px;font-weight:700;opacity:.8;margin-top:3px}
-  #opTrade{border-color:var(--up);color:var(--up)}#opQuiz{border-color:var(--dn);color:var(--dn)}
+  #opTrade{border-color:var(--up);color:var(--up)}#opTrade.mycard{background:var(--note);border-color:#c9a400;color:#5a4a00}#opQuiz{border-color:var(--dn);color:var(--dn)}
   .acts .dbtn{grid-column:1/-1;min-height:52px;font-size:18px;border-color:var(--ink);color:var(--ink)}
   .acts .dbtn.on{background:var(--acc);color:var(--paper);border-color:var(--acc)}
   .dmsg{margin:-4px 0 10px;padding:8px 12px;border-radius:10px;background:var(--note);font-weight:700;font-size:14px}
@@ -446,11 +446,15 @@ function render(){const m=S.m,end=m===11;
   {const dn=!!(S.done&&S.done[m]);$('opDone').classList.toggle('on',dn);
     $('opDone').innerHTML=dn?'이번 달 완료 ✓<small>선생님이 넘길 때까지 기다려요 · 다시 누르면 취소</small>':'이번 달 완료<small>할 일을 다 했으면 눌러요</small>';
     $('dmsg').hidden=!DW;if(DW)$('dmsg').textContent=DW}
-  $('opTrade').innerHTML='사고팔기<small>'+(end?'거래가 끝났어요':'주식을 사고팔아요')+'</small>';$('opTrade').disabled=end;
+  {const fin=end&&!!(S.done&&S.done[11]);
+    $('opTrade').innerHTML=end?'내 결과 카드<small>1년 동안의 기록을 봐요</small>':'사고팔기<small>주식을 사고팔아요</small>';$('opTrade').disabled=false;$('opTrade').classList.toggle('mycard',end);
+    $('opTrade').hidden=end&&!fin;$('opQuiz').hidden=fin;$('opDone').hidden=fin;
+    $('opTrade').style.gridColumn=fin?'1/-1':'';$('opQuiz').style.gridColumn=end&&!fin?'1/-1':'';
+    if(end)$('opDone').innerHTML='12월 완료하고 결과 보기<small>그래프 문제를 다 풀었으면 눌러요</small>'}
   if(end){const f=total(),r=(f-START)/START*100,best=S.as.reduce((b,v,i)=>i&&v-S.as[i-1]>b.d?{d:v-S.as[i-1],i}:b,{d:-Infinity,i:0});
     $('news').innerHTML=`<small>1년이 끝났어요! 수고했어요</small><p>최종 자산 <b class="num">${won(f)}</b><br>수익률 <b class="num ${r>=0?'up':'dn'}">${r>=0?'+':''}${r.toFixed(1)}%</b><br>${best.d>0?`내 자산이 가장 많이 늘어난 때: <b style="font-size:17px">${mn(best.i-1)} → ${mn(best.i)}</b>`:''}</p>`}
-  const on=ONLINE;$('next').hidden=on;if(on)$('unlock').hidden=true;$('autoinfo').hidden=!on;
-  $('autoinfo').textContent=end?'1년이 끝났어요! 선생님 화면에서 결과를 함께 봐요.':'선생님이 넘기면 자동으로 다음 달로 넘어가요.';
+  const on=ONLINE;$('next').hidden=on||end;if(on)$('unlock').hidden=true;$('autoinfo').hidden=!on;
+  $('autoinfo').textContent=end?'1년이 끝났어요! "내 결과 카드"를 눌러 확인해 보세요.':'선생님이 넘기면 자동으로 다음 달로 넘어가요.';
   const need=!S.name||SPO;$('namebox').hidden=!need;document.body.classList.toggle('starting',need);
   draw();save();sendRep()}
 
@@ -541,7 +545,10 @@ async function makeCard(D){try{await Promise.all([document.fonts.load('38px Jua'
   return {url:cv.toDataURL('image/png'),blob:await new Promise(r=>cv.toBlob(r))}}
 let CARD=null;
 async function openCard(r){const D={name:r.name||'',code:TS.code,m:r.m|0,asset:+r.asset||0,cash:+r.cash||0,ok:r.ok|0,n:r.n|0,prize:+r.prize||0,hold:r.hold||{},as:r.as,
-    qrec:(r.qrec||[]).map(q=>({m:q.m|0,q:q.q||'',pick:q.p||'',ans:q.a||'',ok:q.o===undefined?null:q.o}))};
+    qrec:(r.qrec||[]).map(q=>({m:q.m|0,q:q.q||'',pick:q.p||'',ans:q.a||'',ok:q.o===undefined?null:q.o}))};showCard(D)}
+function myCard(){showCard({name:S.name||'',code:S.code,m:S.m,asset:total(),cash:S.cash,ok:S.ok,n:S.n,prize:S.prize||0,hold:S.hold,as:S.as.slice(0,S.m+1),
+  qrec:(S.qrec||[]).map(q=>({m:q.m,q:q.q,pick:q.pick,ans:q.ans,ok:q.ok}))})}
+async function showCard(D){const r=D;
   $('mcT').textContent=(r.name||'')+' 결과 카드';$('cmsg').textContent='그림을 만드는 중이에요…';$('cardimg').removeAttribute('src');openM('mCard');
   const c=await makeCard(D);CARD={blob:c.blob,name:D.name};$('cardimg').src=c.url;$('cardimg').alt=D.name+' 결과 카드';$('cmsg').textContent=''}
 function saveCard(){if(!CARD||!CARD.blob)return;const fn='주식게임 결과 '+(CARD.name||'').replace(/[^\p{L}\p{N} _-]/gu,'')+'.png';
@@ -560,7 +567,7 @@ function route(){const t=location.hash==='#teacher';document.body.classList.togg
   if(t){TS=TS||Object.assign({code:S.code,m:0},tload()||{});if(TPWD)TS.ok=true;$('tstud').hidden=!ONLINE;gen(TS.code);$('tlogin').hidden=!!TS.ok;$('tpanel').hidden=!TS.ok;if(TS.ok)trender();else $('tpw').focus()}
   else{gen(S.code);render();scrollTo(0,0)}}
 function trender(){const m=TS.m;$('tkey').hidden=ONLINE;$('tconn').hidden=!ONLINE;$('tcode').value=TS.code;$('tmon').textContent=mn(m);
-  $('tnews').innerHTML=m<11?`<small>${mn(m+1)} 뉴스 예보 (2개)</small>${NW[m+1].map(n=>`<p>${n.h}</p>`).join('')}`:'<small>1년이 끝났어요</small><p>학생들에게 결과 카드를 만들게 하세요.</p>';
+  $('tnews').innerHTML=m<11?`<small>${mn(m+1)} 뉴스 예보 (2개)</small>${NW[m+1].map(n=>`<p>${n.h}</p>`).join('')}`:'<small>12월</small><p>1년이 끝났어요!</p>';
   $('tkey').innerHTML=ONLINE?`<small>지금 ${mn(m)}</small><b class="on">자동 넘김 켜짐</b><small>선생님이 넘기면 학생 화면도 자동으로 넘어가요${m>0?` · 연결 안 되는 학생용 코드 ${ucode(TS.code,m)}`:''}</small>`:m>0?`<small>학생들이 ${mn(m)}로 넘어가는 코드</small><b>${ucode(TS.code,m)}</b><small>코드를 입력하면 ${mn(m)}로 넘어가요</small>`:`<small>지금은 1월이에요</small><b>—</b><small>준비되면 "2월로 넘기기"를 누르세요</small>`;
   $('tprev').disabled=m===0;$('tnext').disabled=m===11;$('tnext').textContent=m<11?`${mn(m+1)}로 넘기기 ▶`:'12월 (끝)';
   $('tlegend').innerHTML=C.map(c=>`<span><i style="background:${c.c}"></i>${c.s}</span>`).join('');
@@ -620,7 +627,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(t.id==='tin'){const pw=$('tpw').value,ok=()=>{TS.ok=true;TPWD=pw;try{sessionStorage.setItem('stockgame1-pw',pw)}catch(e){}$('tpw').value='';$('tpmsg').textContent='';route();poll()},no=()=>{$('tpmsg').textContent='비밀번호가 맞지 않아요.'};
     if(ONLINE)BE.auth(pw).then(ok,no);else if(hash(pw)===TPW)ok();else no();return}
   if(t.dataset.open){const r=TL.find(x=>x.sid===t.dataset.open);if(r)openCard(r);return}
-  if(t.id==='opTrade'){openM('mTrade');return}
+  if(t.id==='opTrade'){if(S.m===11)myCard();else openM('mTrade');return}
   if(t.id==='opDone'){S.done=S.done||{};const m=S.m,left=PMAX-(S.rw||0);
     if(S.done[m]){S.done[m]=false;DW='';render();return}
     if(m>=2&&left>0&&!DW){DW=`그래프 문제가 ${left}개 남았어요. 그래도 완료하려면 한 번 더 누르세요.`;render();return}
