@@ -286,7 +286,9 @@ body.teacher header,body.teacher main,body.teacher .below,body.teacher .rep,body
 .stab{width:100%;border-collapse:collapse;font-size:16px}
 .stab th{text-align:left;font-size:14px;color:var(--mute);font-weight:700;padding:8px;border-bottom:1.5px solid var(--line);white-space:nowrap}
 .stab td{padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
-.stab td.num,.stab th:nth-child(n+4):nth-child(-n+7){text-align:right}.stab tr.late td{background:color-mix(in srgb,var(--note) 60%,transparent)}
+.stab td.num,.stab th:nth-child(n+4):nth-child(-n+6){text-align:right}
+.stab td.todo{background:color-mix(in srgb,var(--note) 70%,transparent)}
+.stab small{display:block;font-size:12px;color:var(--mute);font-weight:700}.stab tr.late td{background:color-mix(in srgb,var(--note) 60%,transparent)}
 .stab .nmb{min-height:36px;padding:0 10px;font-weight:700}
 .stab tr.det td{white-space:normal;background:var(--grid2);font-size:15px;line-height:1.5}
 .stab tr.det div{padding:4px 0;border-bottom:1px dashed var(--line)}
@@ -313,7 +315,7 @@ body.teacher header,body.teacher main,body.teacher .below,body.teacher .rep,body
     </div>
     <div class="tgrid">
       <section class="card">
-        <div class="tabs" id="ttabs"></div>
+        <div class="ghead"><h2>모든 회사 주가</h2></div><div class="legend" id="tlegend"></div>
         <div class="fig tfig"><svg id="tchart" role="img" aria-label="선생님용 주가 그래프"></svg></div>
       </section>
       <div class="tside">
@@ -324,19 +326,9 @@ body.teacher header,body.teacher main,body.teacher .below,body.teacher .rep,body
     </div>
   <section class="card tstud" id="tstud" hidden>
     <div class="ghead"><h2 id="tsh">학생 현황</h2><span id="tst"></span></div>
-    <div class="scroll"><table class="stab"><thead><tr><th>순위</th><th>이름</th><th>진행</th><th>자산</th><th>수익률</th><th>퀴즈</th><th>상금</th><th>업데이트</th></tr></thead><tbody id="tsb"></tbody></table></div>
-    <p class="sample">이름을 누르면 그 학생의 결과 카드(퀴즈마다 고른 답 포함)가 떠요. ⚠ 표시는 아직 선생님 화면의 달을 못 따라온 학생이에요.</p>
+    <div class="scroll"><table class="stab"><thead><tr><th>순위</th><th>이름</th><th>진행</th><th>자산</th><th>수익률</th><th>이번 달 문제</th></tr></thead><tbody id="tsb"></tbody></table></div>
+    <p class="sample">이름을 누르면 그 학생의 결과 카드(정답 수, 상금, 퀴즈마다 고른 답)가 떠요. 노란 칸은 이번 달 문제를 아직 다 풀지 않은 학생이에요. ⚠ 표시는 아직 선생님 화면의 달을 못 따라온 학생이에요.</p>
   </section>
-  <details class="card tver"><summary>학생 결과 카드 확인하기</summary>
-    <p style="margin-top:8px">학생 그림에 있는 이름, 최종 자산, 맞힌 문제 수, 확인 코드를 넣으면 숫자를 고친 그림인지 알려 줘요.</p>
-    <div class="vgrid">
-      <label>이름<input id="vname"></label><label>최종 자산(원)<input id="vasset" inputmode="numeric"></label>
-      <label>맞힌 문제 수<input id="vok" inputmode="numeric"></label><label>확인 코드<input id="vcode" maxlength="5"></label>
-      <label>반 코드<input id="vclass" placeholder="지금 반 코드"></label>
-    </div>
-    <button id="chk">확인하기</button>
-    <div id="vout" style="margin-top:10px;font-weight:700"></div>
-  </details>
     <p style="margin-top:16px"><a href="#" style="color:var(--mute)">학생 화면으로 돌아가기</a></p>
   </div>
 </section>
@@ -423,7 +415,7 @@ function drawTo(svg,sel,quiz,um=S.m){const W=svg.clientWidth,H=svg.clientHeight;
   labs.sort((a,b)=>a.y-b.y);for(let k=1;k<labs.length;k++)if(labs[k].y-labs[k-1].y<15)labs[k].y=labs[k-1].y+15;
   labs.forEach(l=>{g+=`<text x="${l.x}" y="${l.y}" font-size="12" font-weight="700" fill="${l.c}" stroke="var(--paper)" stroke-width="4" paint-order="stroke">${l.n}</text>`});
   svg.innerHTML=g}
-function draw(){if(document.body.classList.contains('teacher')){if(TS&&TS.ok)drawTo($('tchart'),tsel,false,TS.m);return}drawTo(svg,'all',false);const qs=document.getElementById('qchart');if(Q&&qs)drawTo(qs,Q.sel,true)}
+function draw(){if(document.body.classList.contains('teacher')){if(TS&&TS.ok)drawTo($('tchart'),'all',false,TS.m);return}drawTo(svg,'all',false);const qs=document.getElementById('qchart');if(Q&&qs)drawTo(qs,Q.sel,true)}
 addEventListener('resize',draw);
 const ro=new ResizeObserver(draw);ro.observe(svg);
 
@@ -473,7 +465,7 @@ function makeQ(){S.sel=C[Math.floor(Math.random()*4)].k;
   else if(t===2){const pos=diffs.some(v=>v>0),k=pos?diffs.indexOf(Math.max(...diffs)):diffs.indexOf(Math.min(...diffs));const lab=i=>`${mn(i)} → ${mn(i+1)}`;
     q=`${name} 그래프에서 가장 많이 ${pos?'오른':'내린'} 때는 언제인가요?`;ans=lab(k);opts=uniq(ans,shuffle(diffs.map((_,i)=>lab(i))));hl=[k,k+1];ex=`선이 가장 가파르게 ${pos?'올라간':'내려간'} 곳이 ${ans}이에요. ${won(Math.abs(diffs[k]))} ${pos?'올랐어요':'내렸어요'}.`}
   else if(t===3){const k=pick(ok3),v=diffs[k],w=v>0?'올랐나요':v<0?'내렸나요':'변했나요';q=`${name}의 값은 ${mn(k)}에서 ${mn(k+1)}까지 얼마나 ${w}?`;ans=won(Math.abs(v));
-    opts=uniq(ans,shuffle(diffs.map(x=>won(Math.abs(x)))).concat([won(Math.abs(v)+1000),won(Math.abs(v)+5000),won(Math.abs(v)*2+500)]));hl=[k,k+1];ex=`${won(d[k+1])} − ${won(d[k])}를 계산하면 차이는 ${ans}이에요.`}
+    opts=uniq(ans,shuffle(diffs.map(x=>won(Math.abs(x)))).concat([won(Math.abs(v)+1000),won(Math.abs(v)+5000),won(Math.abs(v)*2+500)]));hl=[k,k+1];ex=`${won(Math.max(d[k],d[k+1]))} − ${won(Math.min(d[k],d[k+1]))}을 계산하면 차이는 ${ans}이에요.`}
   else if(t===5){const c=pick(NEWc),p=P[c.k],up=RE(m+1,c.k)>0;qsel=c.k;
     const r=p.slice(Math.max(0,m-2),m+1),td=r[1]!==r[0]&&Math.sign(r[1]-r[0])===Math.sign(r[2]-r[1])?Math.sign(r[2]-r[1]):0;
     q=`${c.n} 주가는 ${mn(m-2)}부터 ${mn(m)}까지 ${r.map(fmt).join(' → ')}원${td?'으로 계속 '+(td>0?'올랐어요':'내렸어요'):'이에요'}. ${td&&td!==(up?1:-1)?'그런데 ':''}${mn(m+1)} 뉴스 예보는 “${NW[m+1][0].h}”, “${NW[m+1][1].h}”예요. ${mn(m+1)} ${c.s} 주가는 어떻게 될까요?`;
@@ -552,7 +544,7 @@ function closeM(){document.querySelectorAll('.modal').forEach(x=>x.hidden=true);
 function verify(){const nm=$('vname').value,as=+($('vasset').value.replace(/[^0-9]/g,'')),ok=+($('vok').value.replace(/[^0-9]/g,'')||0),cd=$('vcode').value.trim().toUpperCase(),cl=$('vclass').value.trim()||(TS&&TS.code)||S.code;
   const v=$('vout');if(!nm.trim()||!as||!cd){v.className='dn';v.textContent='이름, 자산, 확인 코드를 모두 써 주세요.';return}
   const good=sigOf(nm,cl,as,ok)===cd;v.className=good?'up':'dn';v.textContent=good?`✔ 맞아요. ${nm.trim()} 학생의 결과 카드가 진짜예요.`:'✘ 맞지 않아요. 숫자를 다시 확인하거나, 결과가 바뀌었을 수 있어요.'}
-const TPW=4252537225;let TS=null,tsel='all';
+const TPW=4252537225,QT=20;let TS=null,tsel='all';
 const ucode=(code,m)=>String(1000+hash(code+'|월'+m+'|열쇠')%9000);
 function tload(){try{return JSON.parse(localStorage.getItem('stockgame1-t'))}catch(e){return null}}
 function tsave(){try{localStorage.setItem('stockgame1-t',JSON.stringify({code:TS.code,m:TS.m,ep:TS.ep}))}catch(e){}}
@@ -563,9 +555,9 @@ function trender(){const m=TS.m;$('tkey').hidden=ONLINE;$('tconn').hidden=!ONLIN
   $('tnews').innerHTML=m<11?`<small>${mn(m+1)} 뉴스 예보 (2개)</small>${NW[m+1].map(n=>`<p>${n.h}</p>`).join('')}`:'<small>1년이 끝났어요</small><p>학생들에게 결과 카드를 만들게 하세요.</p>';
   $('tkey').innerHTML=ONLINE?`<small>지금 ${mn(m)}</small><b class="on">자동 넘김 켜짐</b><small>선생님이 넘기면 학생 화면도 자동으로 넘어가요${m>0?` · 연결 안 되는 학생용 코드 ${ucode(TS.code,m)}`:''}</small>`:m>0?`<small>학생들이 ${mn(m)}로 넘어가는 코드</small><b>${ucode(TS.code,m)}</b><small>코드를 입력하면 ${mn(m)}로 넘어가요</small>`:`<small>지금은 1월이에요</small><b>—</b><small>준비되면 "2월로 넘기기"를 누르세요</small>`;
   $('tprev').disabled=m===0;$('tnext').disabled=m===11;$('tnext').textContent=m<11?`${mn(m+1)}로 넘기기 ▶`:'12월 (끝)';
-  $('ttabs').innerHTML=[...C.map(c=>({k:c.k,n:c.s,c:c.c})),{k:'all',n:'모두 보기'}].map(t=>`<button data-tsel="${t.k}" aria-pressed="${tsel===t.k}">${t.c?`<span class="dot" style="background:${t.c}"></span>`:''}${t.n}</button>`).join('');
+  $('tlegend').innerHTML=C.map(c=>`<span><i style="background:${c.c}"></i>${c.s}</span>`).join('');
   $('tlog').innerHTML=pastLog(m);
-  $('vclass').placeholder=TS.code;drawTo($('tchart'),tsel,false,m);tsave()}
+  drawTo($('tchart'),'all',false,m);tsave()}
 let SPO=false,ONLINE=false,FAIL=0,SID='',TPWD='',lastRep='',repT=0,OPEN={},TL=[];
 try{SID=localStorage.getItem('stockgame1-sid')||''}catch(e){}if(!SID){SID=Math.random().toString(36).slice(2,12);try{localStorage.setItem('stockgame1-sid',SID)}catch(e){}}
 try{TPWD=sessionStorage.getItem('stockgame1-pw')||''}catch(e){}
@@ -597,9 +589,11 @@ function tpush(reset){if(!ONLINE||!TPWD)return;BE.setState(TS.code,TS.m,TPWD,res
 async function tpoll(st){if(st.ep&&TS.ep!==st.ep){TS.ep=st.ep;TS.m=st.m;trender()}
   try{const list=await BE.students(TS.code,TPWD)||[];tstud(list.filter(r=>!TS.ep||r.ep===TS.ep))}catch(e){}}
 function tstud(list){TL=list;$('tstud').hidden=false;list.sort((a,b)=>b.asset-a.asset);$('tsh').textContent=`학생 현황 (${list.length}명)`;const now=Date.now();
-  $('tst').textContent=list.length?`평균 자산 ${won(list.reduce((a,r)=>a+r.asset,0)/list.length)}`:'아직 들어온 학생이 없어요';
+  const done=list.filter(r=>r.m>=2&&(r.qrec||[]).filter(q=>(q.m|0)===(r.m|0)).length>=2).length;
+  $('tst').textContent=list.length?(TS.m>=2?`이번 달 문제를 다 푼 학생 ${done} / ${list.length}명 · `:'')+`평균 자산 ${won(list.reduce((a,r)=>a+r.asset,0)/list.length)}`:'아직 들어온 학생이 없어요';
   $('tsb').innerHTML=list.map((r,i)=>{const pr=(r.asset-START)/START*100,sec=Math.max(0,Math.round((now-r.t)/1000)),id=esc(r.sid),late=r.m<TS.m;
-    const row=`<tr class="${late?'late':''}"><td>${i+1}</td><td><button class="nmb" data-open="${id}">${esc(r.name)}</button></td><td>${mn(r.m)}${late?' ⚠':''}</td><td class="num">${won(r.asset)}</td><td class="num ${pr>=0?'up':'dn'}">${pr>=0?'+':''}${pr.toFixed(1)}%</td><td class="num">${r.ok|0} / ${r.n|0}</td><td class="num">${won(r.prize||0)}</td><td>${sec<60?sec+'초 전':Math.round(sec/60)+'분 전'}</td></tr>`;
+    const qs=r.qrec||[],qa=qs.length,qm=qs.filter(q=>(q.m|0)===(r.m|0)).length,td=r.m>=2&&qm<2;
+    const row=`<tr class="${late?'late':''}"><td>${i+1}</td><td><button class="nmb" data-open="${id}">${esc(r.name)}</button></td><td>${mn(r.m)}${late?' ⚠':''}</td><td class="num">${won(r.asset)}</td><td class="num ${pr>0?'up':pr<0?'dn':''}">${pr>=0?'+':''}${pr.toFixed(1)}%</td><td class="num ${td?'todo':''}">${r.m<2?'<small>3월부터</small>':`${qm} / 2${td?'':' ✓'}`}</td></tr>`;
     const det='';const _unused=OPEN[r.sid]?`<tr class="det"><td colspan="8">${(r.qrec||[]).length?r.qrec.map(q=>`<div><b class="${q.o===null?'':q.o?'up':'dn'}">${q.o===null?'?':q.o?'O':'X'}</b> ${mn(q.m|0)} · ${esc(q.q)}<br>${q.o===null?'고른 예측: '+esc(q.p)+' (결과 대기)':q.o?'정답: '+esc(q.a):'고른 답: <b class="dn">'+esc(q.p)+'</b> → 정답: '+esc(q.a)}</div>`).join(''):'<div>아직 푼 문제가 없어요.</div>'}<div>가진 주식: ${C.map(c=>c.s+' '+(((r.hold||{})[c.k])|0)+'주').join(', ')} · 현금 ${won(r.cash||0)}</div></td></tr>`:'';
     return row+det}).join('')}
 function goTo(k){closeM();S.note='';while(S.m<k){S.m++;S.rw=0;S.q=null;resolve();S.as[S.m]=total()}Q=null;$('unlock').hidden=true;$('ucode').value='';$('umsg').textContent='';render();makeQ();scrollTo({top:0,behavior:'smooth'})}
