@@ -1,0 +1,16 @@
+name: 수파베이스 깨우기
+
+on:
+  schedule:
+    - cron: '17 0 */3 * *'   # 3일마다 (한국 시간 오전 9시 17분쯤)
+  workflow_dispatch:          # 직접 눌러서 실행하는 버튼
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 수파베이스에 접속하기
+        run: |
+          curl -sS --fail -o /dev/null -w "응답 코드: %{http_code}\n" \
+            "https://bxljccnpkrlydcmeooft.supabase.co/rest/v1/sg_class?select=code&limit=1" \
+            -H "apikey: sb_publishable_QrlEs34ZeoJlNy5OfVAYBQ_9-jY1HKP"
